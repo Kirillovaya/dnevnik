@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Конный дневник</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#7a4a2a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@700&family=Inter:wght@400;700&display=swap">
+<style>
+:root{--bg:#f5f0e8;--card:#fffdf9;--ink:#2e251d;--mut:#7d6f60;--acc:#7a4a2a;--on:#fff;--line:#e6dccd;--tile:#ebe2d3}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1612;--card:#262019;--ink:#f0e8dc;--mut:#b0a293;--acc:#d59a6c;--on:#1b1612;--line:#3b3228;--tile:#342b22}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:20px 16px 96px}
+h1,h2{font-family:Lora,Georgia,serif;margin:0 0 8px}h2{font-size:19px;margin-top:22px}
+.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.row>div{min-width:0;overflow-wrap:anywhere}
+label{display:block;font-size:13px;color:var(--mut);margin-top:10px}
+input,select,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px}
+button{font:inherit;border:0;border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--acc);color:var(--on)}
+button.ghost{background:transparent;color:var(--mut);padding:8px}
+.full{width:100%;margin-top:12px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line)}
+nav button{flex:1;background:transparent;color:var(--mut);border-radius:0;font-size:11px;padding:12px 0}
+.bars{display:flex;gap:6px;align-items:flex-end;height:150px;margin-top:10px}
+.bars>div{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--mut);display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.bars i{display:block;background:var(--acc);border-radius:6px 6px 0 0}
+.pick{display:flex;gap:8px;margin-top:12px}
+.pick select{flex:1;min-width:0;background:var(--card)}
+.pick button{flex:none}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tiles button{min-height:96px;border-radius:24px;font-size:17px;font-weight:700;background:var(--tile);color:var(--ink);border:1px solid var(--line)}
+nav button[aria-current=true]{color:var(--acc);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>🐴 Конный дневник</h1>
+<div class="mut">Записи хранятся на этом устройстве. Делай резервные копии.</div>
+<div class="pick"><select id="horses" aria-label="Выбор лошади"></select><button data-add="1">＋ Лошадь</button></div>
+<div id="view"></div>
+</main>
+<nav id="nav"></nav>
+<script>
+const KEY='horse-diary-v1';
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+let db={horse:{name:'',age:'',breed:'',weight:''},items:[]};
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){return false}};
+db.items.forEach(x=>delete x.photo);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const blank=()=>({id:uid(),name:'',age:'',breed:'',weight:''});
+if(!db.horses){const first={...blank(),...db.horse};db.horses=[first];db.cur=first.id;db.items.forEach(x=>x.horse=first.id);delete db.horse;save()}
+const cur=()=>db.horses.find(h=>h.id===db.cur)||db.horses[0];
+const nameOf=h=>h.name||'Лошадь '+(db.horses.indexOf(h)+1);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=d=>d.split('-').reverse().join('.');
+const TABS={today:'📅 Сегодня',train:'🏇 Тренинг',care:'🩺 Уход',money:'💰 Расходы',horse:'🐎 Лошадь'};
+const KINDS=['Верховая в манеже','Поля / прогулка','Работа в руках','Корда','Прыжки','Шагание','Другое'];
+const opts=a=>a.map(o=>`<option>${o}</option>`).join('');
+const STATUS=['В работе','Жерёбая','Восстановление','Отпуск'];
+const shift=(day,n)=>{const d=new Date(day);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const statusOn=day=>(of('status').find(x=>x.date<=day)||{title:'В работе'}).title;
+function chart(all){
+ const w=[...Array(8)].map((_,i)=>{const to=shift(today(),-7*(7-i)),from=shift(to,-6);
+  return {to,min:all.filter(x=>x.date>=from&&x.date<=to).reduce((s,x)=>s+Number(x.min),0),st:statusOn(to)}});
+ const max=Math.max(1,...w.map(x=>x.min));
+ return `<div class="card"><b>Минуты работы по неделям</b><div class="bars">${w.map(x=>`<div>${x.min}<i style="height:${Math.round(x.min/max*90)}px"></i>${fmt(x.to).slice(0,5)}<br>${{'Жерёбая':'🤰','Восстановление':'🩹','Отпуск':'🌿'}[x.st]||'&nbsp;'}</div>`).join('')}</div><div class="mut">Дата — конец недели. 🤰 жерёбая · 🩹 восстановление · 🌿 отпуск</div></div>`;
+}
+function goals(){
+ const g=of('goal');
+ return `<h2>🎯 Цели</h2><form class="card" data-type="goal"><label>Новая цель</label><input name="title" required placeholder="Спокойный галоп"><input type="hidden" name="date" value="${today()}"><button class="full">Добавить цель</button></form>${g.map(x=>`<div class="card row"><div>${x.done?'✅':'⬜'} <b>${esc(x.title)}</b></div><div><button class="ghost" data-done="${x.id}">${x.done?'Вернуть':'Достигнута'}</button><button class="ghost" data-del="${x.id}" aria-label="Удалить">✕</button></div></div>`).join('')}`;
+}
+function training(){
+ const all=of('train'),d=new Date(today());d.setUTCDate(d.getUTCDate()-6);
+ const from=d.toISOString().slice(0,10),week=all.filter(x=>x.date>=from&&x.date<=today());
+ const min=week.reduce((s,x)=>s+Number(x.min),0);
+ const cards=all.map(x=>`<div class="card row"><div><b>${esc(x.title)}</b><div class="mut">${fmt(x.date)} · ${Number(x.min)} мин · ${esc(x.load)}</div><div class="mut">Лошадь: ${esc(x.mood)}</div>${x.note?`<div>${esc(x.note)}</div>`:''}</div><button class="ghost" data-del="${x.id}" aria-label="Удалить">✕</button></div>`).join('');
+ return `<h2>Тренировки · ${esc(nameOf(cur()))}</h2>
+ <div class="card"><div class="mut">За последние 7 дней</div><b>Тренировок: ${week.length} · минут: ${min}</b></div>
+ ${chart(all)}
+ <form class="card" data-type="train"><b>Новая тренировка</b>
+ <label>Вид работы</label><select name="title">${opts(KINDS)}</select>
+ <label>Дата</label><input type="date" name="date" value="${today()}" max="${today()}" required>
+ <label>Длительность, минут</label><input type="number" name="min" min="1" max="600" inputmode="numeric" required>
+ <label>Нагрузка</label><select name="load">${opts(['Лёгкая','Средняя','Высокая'])}</select>
+ <label>Настроение лошади</label><select name="mood">${opts(['Спокойная и внимательная','Бодрая','Вялая','Напряжённая'])}</select>
+ <label>Заметки</label><textarea name="note" placeholder="Что получилось, над чем поработать"></textarea>
+ <div class="mut" id="err"></div>
+ <button class="full">Сохранить</button></form>
+ ${cards||'<div class="card mut">Тренировок пока нет.</div>'}
+ ${goals()}`;
+}
+let tab='today';
+
+const list=(a,empty)=>a.length?a.map(x=>`<div class="card row"><div><b>${esc(x.title)}</b><div class="mut">${fmt(x.date)}${x.sum?' · '+Number(x.sum).toLocaleString('ru')+' ₽':''}</div></div><button class="ghost" data-del="${x.id}" aria-label="Удалить">✕</button></div>`).join(''):`<div class="card mut">${empty}</div>`;
+const of=(t,all)=>db.items.filter(x=>x.type===t&&(all||x.horse===cur().id)).sort((a,b)=>b.date.localeCompare(a.date));
+
+function form(type,title,options,money){
+ return `<form class="card" data-type="${type}"><b>${title}</b>
+ <label>${money?'Категория':'Что'}</label>${options?`<select name="title">${options.map(o=>`<option>${o}</option>`).join('')}</select>`:`<textarea name="title" required placeholder="Ела хорошо, шагали 30 минут"></textarea>`}
+ <label>Дата</label><input type="date" name="date" value="${today()}" required>
+ ${money?'<label>Сумма, ₽</label><input type="number" name="sum" min="1" step="any" inputmode="decimal" required>':''}
+ <button class="full">Сохранить</button></form>`;
+}
+
+function render(){
+ let h='';
+ if(tab==='today'){
+  const soon=of('care',true).filter(x=>x.date>=today()).reverse().map(x=>({...x,title:nameOf(db.horses.find(h=>h.id===x.horse))+': '+x.title}));
+  h=`<h2>Записать</h2><div class="tiles">${[['train','Тренировка'],['care','Уход'],['money','Расход'],['note','Заметка']].map(([k,t])=>`<button data-go="${k}">${t}</button>`).join('')}</div>
+  <h2>Ближайшие дела · все лошади</h2>${list(soon,'Пока пусто. Добавь процедуру на вкладке «Уход».')}
+  <h2>Дневник · ${esc(nameOf(cur()))}</h2>${form('note','Новая запись')}${list(of('note'),'Записей пока нет.')}`;
+ }
+ if(tab==='train')h=training();
+ if(tab==='horse'){
+  const f=[['name','Кличка'],['age','Возраст'],['breed','Порода'],['weight','Вес, кг']];
+  h=`<h2>${esc(nameOf(cur()))}</h2><form class="card" data-type="horse">${f.map(([k,l])=>`<label>${l}</label><input name="${k}" value="${esc(cur()[k])}">`).join('')}<button class="full">Сохранить</button><div class="mut" id="ok"></div></form>
+  <h2>Статус лошади</h2><div class="card">Сейчас: <b>${statusOn(today())}</b></div><form class="card" data-type="status"><label>Новый статус</label><select name="title">${opts(STATUS)}</select><label>С какой даты</label><input type="date" name="date" value="${today()}" required><button class="full">Сохранить статус</button></form>${list(of('status'),'Изменений пока нет.')}
+  <h2>Резервная копия</h2><div class="card"><div class="mut">Сохраняет всех лошадей и все записи в один файл.</div><button class="full" data-export="1">Сохранить копию</button><label>Восстановить из файла (заменит нынешние записи)</label><input type="file" id="import" accept=".json,application/json"><div class="mut" id="msg"></div></div>
+  ${db.horses.length>1?'<button class="ghost full" data-drop="1">Удалить эту лошадь и все её записи</button>':''}`;
+ }
+ if(tab==='care'){
+  h=`<h2>Уход · ${esc(nameOf(cur()))}</h2>${form('care','Запланировать или отметить',['Расчистка / ковка','Прививка','Дегельминтизация','Зубы','Ветеринар'])}${list(of('care'),'Процедур пока нет.')}`;
+ }
+ if(tab==='money'){
+  const m=today().slice(0,7);
+  const total=of('money').filter(x=>x.date.startsWith(m)).reduce((s,x)=>s+Number(x.sum),0);
+  const sumAll=of('money',true).filter(x=>x.date.startsWith(m)).reduce((s,x)=>s+Number(x.sum),0);
+  h=`<h2>Расходы · ${esc(nameOf(cur()))}</h2><div class="card"><div class="mut">За этот месяц</div><h1>${total.toLocaleString('ru')} ₽</h1><div class="mut">Все лошади вместе: ${sumAll.toLocaleString('ru')} ₽</div></div>${form('money','Новый расход',['Постой','Корма','Коваль','Ветеринар','Амуниция','Другое'],true)}${list(of('money'),'Расходов пока нет.')}`;
+ }
+ document.getElementById('view').innerHTML=h;
+ document.getElementById('horses').innerHTML=db.horses.map(h=>`<option value="${h.id}"${h.id===cur().id?' selected':''}>🐴 ${esc(nameOf(h))}</option>`).join('');
+ document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" aria-current="${k===tab}">${v}</button>`).join('');
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab){tab=b.dataset.tab;render();scrollTo(0,0)}
+ if(b.dataset.add){const h=blank();db.horses.push(h);db.cur=h.id;tab='horse';save();render();scrollTo(0,0)}
+ if(b.dataset.drop){
+  if(b.dataset.drop==='1'){b.dataset.drop=2;b.textContent='Точно удалить? Вернуть будет нельзя';return}
+  const id=cur().id;db.horses=db.horses.filter(h=>h.id!==id);db.items=db.items.filter(x=>x.horse!==id);db.cur=db.horses[0].id;save();render();scrollTo(0,0);
+ }
+ if(b.dataset.go==='note'){const f=document.querySelector('[data-type=note]');f.scrollIntoView({block:'center'});f.querySelector('textarea').focus({preventScroll:true})}
+ else if(b.dataset.go){tab=b.dataset.go;render();document.querySelector(`[data-type=${tab}]`).scrollIntoView()}
+ if(b.dataset.export){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='konnyi-dnevnik-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ if(b.dataset.done){const g=db.items.find(x=>x.id===b.dataset.done);g.done=!g.done;save();render()}
+ if(b.dataset.del){
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Удалить?';return}
+  db.items=db.items.filter(x=>x.id!==b.dataset.del);save();render();
+ }
+});
+document.addEventListener('change',e=>{if(e.target.id==='horses'){db.cur=e.target.value;save();render()}});
+const okId=v=>/^[a-z0-9]+$/i.test(v);
+const valid=d=>d&&Array.isArray(d.horses)&&d.horses.length&&Array.isArray(d.items)&&d.horses.every(h=>h&&okId(h.id))&&d.items.every(x=>x&&okId(x.id)&&okId(x.horse)&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&typeof x.title==='string');
+document.addEventListener('change',async e=>{
+ if(e.target.id!=='import'||!e.target.files[0])return;
+ const msg=document.getElementById('msg');
+ try{
+  const d=JSON.parse(await e.target.files[0].text());if(!valid(d))throw 0;
+  msg.innerHTML='Файл прочитан. <button class="full" id="apply">Заменить записи</button>';
+  document.getElementById('apply').onclick=()=>{db=d;const ok=save();render();document.getElementById('msg').textContent=ok?'Восстановлено ✓':'Не удалось сохранить на этом устройстве.'};
+ }catch(x){msg.textContent='Это не похоже на копию дневника.'}
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ const type=e.target.dataset.type,data=Object.fromEntries(new FormData(e.target));
+ if(type==='horse'){Object.assign(cur(),data);save();render();document.getElementById('ok').textContent='Сохранено ✓';return}
+ if(!data.title.trim())return;
+ db.items.push({...data,type,horse:cur().id,id:uid()});
+ if(!save()){const er=document.getElementById('err');if(er){db.items.pop();er.textContent='Не удалось сохранить: браузер не принял запись.';return}}
+ render();
+});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
