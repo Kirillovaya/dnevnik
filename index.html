@@ -73,6 +73,11 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmt=d=>d.split('-').reverse().join('.');
 const TABS={today:'📅 Сегодня',train:'🏇 Тренинг',care:'🩺 Уход',feed:'🌾 Рацион',money:'💰 Расходы',horse:'🐎 Лошадь'};
 const KINDS=['Верховая в манеже','Поля / прогулка','Работа в руках','Корда','Прыжки','Шагание','Другое'];
+const CARE=['Расчистка / ковка','Прививка','Дегельминтизация','Зубы','Ветеринар'];
+function careList(){
+ const all=of('care').slice().reverse(),kinds=[...new Set([...CARE,...all.map(x=>x.title)])];
+ return kinds.map(k=>{const a=all.filter(x=>x.title===k);return a.length?`<h2 class="kind">${esc(k)}</h2>${list(a,'')}`:''}).join('')||'<div class="card mut">Процедур пока нет.</div>';
+}
 const opts=a=>a.map(o=>`<option>${o}</option>`).join('');
 const STATUS=['В работе','Жерёбая','Восстановление','Отпуск'];
 const shift=(day,n)=>{const d=new Date(day);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
@@ -96,10 +101,10 @@ function parseMenu(text,meal){
   if(!line)continue;
   const head=line.match(/^(утро|день|вечер|ночь)(?:\s*:\s*|\s*$)(.*)$/i);
   if(head){meal=MEALS.find(m=>m.toLowerCase()===head[1].toLowerCase());line=head[2];if(!line)continue}
-  const m=line.match(/^(.+?)(?:\s*[-–—:]\s*|\s+)(\d+(?:[.,]\d+)?)\s*(кг|гр|г|мл|л|мерка|мерки|мерок|шт)\.?(?![а-яё])\s*(.*)$/i);
+  const m=line.match(/^(.+?)(?:\s*[-–—:]\s*|\s+)(\d+(?:[.,]\d+)?)\s*(кг|гр|г|мл|л|мерка|мерки|мерок|шт|ст\.?\s*л|ч\.?\s*л|столов[а-яё]*\s+лож[а-яё]*|чайн[а-яё]*\s+лож[а-яё]*)\.?(?![а-яё])\s*(.*)$/i);
   const amount=m?Number(m[2].replace(',','.')):0;
   if(!amount){bad.push(raw.trim());continue}
-  items.push({meal,title:m[1].trim().replace(/\|/g,' '),amount:String(amount),unit:UNITS[m[3].toLowerCase()],note:m[4].replace(/^[\s,;(–—-]+|[\s)]+$/g,'')});
+  items.push({meal,title:m[1].trim().replace(/\|/g,' '),amount:String(amount),unit:UNITS[m[3].toLowerCase()]||(/^(ст|столов)/i.test(m[3])?'ст. л.':'ч. л.'),note:m[4].replace(/^[\s,;(–—-]+|[\s)]+$/g,'')});
  }
  return {items,bad};
 }
@@ -124,11 +129,11 @@ function ration(){
  <label>Кормление</label><select name="meal">${opts(MEALS)}</select>
  <label>Корм или добавка</label><input name="title" required placeholder="Сено">
  <label>Количество</label><input type="number" name="amount" min="0.001" step="any" inputmode="decimal" required>
- <label>Единица</label><select name="unit">${opts(['кг','г','мл','л','мерка','шт.'])}</select>
+ <label>Единица</label><select name="unit">${opts(['кг','г','мл','л','ст. л.','ч. л.','мерка','шт.'])}</select>
  <label>Как давать (по желанию)</label><input name="note" placeholder="Замочить на 20 минут">
  <input type="hidden" name="date" value="${today()}"><button class="full">Сохранить</button></form>
  <details class="day"><summary>📋 Вставить меню списком</summary><form class="card" data-type="bulk">
- <div class="mut">Каждый корм с новой строки: название, количество, единица. Время кормления пиши отдельной строкой.</div>
+ <div class="mut">Каждый корм с новой строки: название, количество, единица (кг, г, мл, л, ст. л., ч. л., мерка, шт). Время кормления пиши отдельной строкой.</div>
  <label>Меню</label><textarea name="text" rows="8" required placeholder="Утро&#10;Сено 4 кг&#10;Жмых 500 г (замочить)&#10;Вечер&#10;Сено 5 кг"></textarea>
  <label>Если время не указано</label><select name="meal">${opts(MEALS)}</select>
  <label><input type="checkbox" name="replace" style="width:auto"> Заменить прежнее меню этой лошади</label>
@@ -193,7 +198,7 @@ function render(){
   ${db.horses.length>1?'<button class="ghost full" data-drop="1">Удалить эту лошадь и все её записи</button>':''}`;
  }
  if(tab==='care'){
-  h=`<h2>Уход · ${esc(nameOf(cur()))}</h2>${form('care','Запланировать или отметить',['Расчистка / ковка','Прививка','Дегельминтизация','Зубы','Ветеринар'])}${list(of('care'),'Процедур пока нет.')}${labs()}`;
+  h=`<h2>Уход · ${esc(nameOf(cur()))}</h2>${form('care','Запланировать или отметить',CARE)}${careList()}${labs()}`;
  }
  if(tab==='money'){
   const m=today().slice(0,7);
