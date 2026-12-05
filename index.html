@@ -39,6 +39,10 @@ nav button{flex:1;background:transparent;color:var(--mut);border-radius:0;font-s
 nav button .ic.black{display:block}
 nav button .ic{display:block;font-size:24px}
 #back{position:sticky;top:8px;z-index:2;margin-bottom:12px;min-height:48px;font-weight:700;box-shadow:0 2px 8px #0003}
+img.scan{display:block;max-width:100%;border-radius:10px;margin-top:8px;cursor:zoom-in}
+#zoom{position:fixed;inset:0;z-index:9;overflow:auto;background:#000d;padding:12px}
+#zoom button{position:sticky;top:0;left:0;margin-bottom:8px}
+#zoom img{display:block;width:200%;max-width:1400px}
 nav button[aria-current=true]{background:var(--tile);color:var(--acc);font-weight:700}
 </style>
 </head>
@@ -84,8 +88,32 @@ function goals(){
  return `<h2>🎯 Цели</h2><form class="card" data-type="goal"><label>Новая цель</label><input name="title" required placeholder="Спокойный галоп"><input type="hidden" name="date" value="${today()}"><button class="full">Добавить цель</button></form>${g.map(x=>`<div class="card row"><div>${x.done?'✅':'⬜'} <b>${esc(x.title)}</b></div><div><button class="ghost" data-done="${x.id}">${x.done?'Вернуть':'Достигнута'}</button><button class="ghost" data-del="${x.id}" aria-label="Удалить">✕</button></div></div>`).join('')}`;
 }
 const MEALS=['Утро','День','Вечер','Ночь'];
+const UNITS={'кг':'кг','г':'г','гр':'г','мл':'мл','л':'л','мерка':'мерка','мерки':'мерка','мерок':'мерка','шт':'шт.'};
+function parseMenu(text,meal){
+ const items=[],bad=[];
+ for(const raw of text.split('\n')){
+  let line=raw.trim().replace(/^([•*–—-]|\d+[.)](?=\s))\s*/,'');
+  if(!line)continue;
+  const head=line.match(/^(утро|день|вечер|ночь)(?:\s*:\s*|\s*$)(.*)$/i);
+  if(head){meal=MEALS.find(m=>m.toLowerCase()===head[1].toLowerCase());line=head[2];if(!line)continue}
+  const m=line.match(/^(.+?)(?:\s*[-–—:]\s*|\s+)(\d+(?:[.,]\d+)?)\s*(кг|гр|г|мл|л|мерка|мерки|мерок|шт)\.?(?![а-яё])\s*(.*)$/i);
+  const amount=m?Number(m[2].replace(',','.')):0;
+  if(!amount){bad.push(raw.trim());continue}
+  items.push({meal,title:m[1].trim().replace(/\|/g,' '),amount:String(amount),unit:UNITS[m[3].toLowerCase()],note:m[4].replace(/^[\s,;(–—-]+|[\s)]+$/g,'')});
+ }
+ return {items,bad};
+}
+function labs(){
+ const a=of('lab');
+ return `<h2>🧪 Анализы</h2><form class="card" data-type="lab"><b>Добавить анализ</b>
+ <label>Какой анализ</label><input name="title" required placeholder="Биохимия крови">
+ <label>Дата</label><input type="date" name="date" value="${today()}" required>
+ <label>Результаты списком</label><textarea name="text" rows="5" required placeholder="Каждый показатель с новой строки"></textarea>
+ <button class="full">Сохранить анализ</button><div class="mut" id="labmsg"></div></form>
+ ${a.map(x=>`<div class="card"><div class="row"><div><b>${esc(x.title)}</b><div class="mut">${fmt(x.date)}</div></div><button class="ghost" data-del="${x.id}" aria-label="Удалить">✕</button></div>${x.text?`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.text)}</div>`:''}${String(x.scan||'').startsWith('data:image/')?`<img class="scan" src="${esc(x.scan)}" alt="Бланк анализа, нажми, чтобы увеличить">`:''}</div>`).join('')||'<div class="card mut">Анализов пока нет.</div>'}`;
+}
 function ration(){
- const all=of('feed').slice().reverse(),totals={};
+ const all=db.items.filter(x=>x.type==='feed'&&x.horse===cur().id),totals={};
  all.forEach(x=>{const k=x.title.trim()+'|'+x.unit;totals[k]=(totals[k]||0)+Number(x.amount)});
  const num=n=>Number(n).toLocaleString('ru',{maximumFractionDigits:3});
  const KG={'кг':1,'г':0.001},kg=all.reduce((t,x)=>t+(KG[x.unit]||0)*x.amount,0),skip=all.filter(x=>!KG[x.unit]).map(x=>x.title);
@@ -99,6 +127,12 @@ function ration(){
  <label>Единица</label><select name="unit">${opts(['кг','г','мл','л','мерка','шт.'])}</select>
  <label>Как давать (по желанию)</label><input name="note" placeholder="Замочить на 20 минут">
  <input type="hidden" name="date" value="${today()}"><button class="full">Сохранить</button></form>
+ <details class="day"><summary>📋 Вставить меню списком</summary><form class="card" data-type="bulk">
+ <div class="mut">Каждый корм с новой строки: название, количество, единица. Время кормления пиши отдельной строкой.</div>
+ <label>Меню</label><textarea name="text" rows="8" required placeholder="Утро&#10;Сено 4 кг&#10;Жмых 500 г (замочить)&#10;Вечер&#10;Сено 5 кг"></textarea>
+ <label>Если время не указано</label><select name="meal">${opts(MEALS)}</select>
+ <label><input type="checkbox" name="replace" style="width:auto"> Заменить прежнее меню этой лошади</label>
+ <button class="full">Загрузить меню</button><div id="bulkmsg"></div></form></details>
  ${menu||'<div class="card mut">Меню пока пустое.</div>'}
  ${all.length?`<h2>Вес за сутки в сухом виде</h2><div class="card"><h1>${num(kg)} кг</h1><div class="mut">Складываются позиции в кг и г. Вноси вес до замачивания.${skip.length?' Не вошли: '+esc(skip.join(', '))+'.':''}</div></div>`:''}
  ${sum?`<h2>По кормам за день</h2><div class="card">${sum}</div>`:''}`;
@@ -129,12 +163,13 @@ function training(){
 }
 let tab='today';
 
-const list=(a,empty)=>a.length?a.map(x=>`<div class="card row"><div><b>${esc(x.title)}</b><div class="mut">${fmt(x.date)}${x.sum?' · '+Number(x.sum).toLocaleString('ru')+' ₽':''}</div></div><button class="ghost" data-del="${x.id}" aria-label="Удалить">✕</button></div>`).join(''):`<div class="card mut">${empty}</div>`;
+const list=(a,empty)=>a.length?a.map(x=>`<div class="card row"><div><b>${esc(x.title)}</b><div class="mut">${fmt(x.date)}${x.sum?' · '+Number(x.sum).toLocaleString('ru')+' ₽':''}</div>${x.note?`<div>${esc(x.note)}</div>`:''}</div><button class="ghost" data-del="${x.id}" aria-label="Удалить">✕</button></div>`).join(''):`<div class="card mut">${empty}</div>`;
 const of=(t,all)=>db.items.filter(x=>x.type===t&&(all||x.horse===cur().id)).sort((a,b)=>b.date.localeCompare(a.date));
 
 function form(type,title,options,money){
  return `<form class="card" data-type="${type}"><b>${title}</b>
  <label>${money?'Категория':'Что'}</label>${options?`<select name="title">${options.map(o=>`<option>${o}</option>`).join('')}</select>`:`<textarea name="title" required placeholder="Ела хорошо, шагали 30 минут"></textarea>`}
+ ${type==='care'?'<label>Что именно и от чего (по желанию)</label><input name="note" placeholder="Прививка от гриппа, название вакцины">':''}
  <label>Дата</label><input type="date" name="date" value="${today()}" required>
  ${money?'<label>Сумма, ₽</label><input type="number" name="sum" min="1" step="any" inputmode="decimal" required>':''}
  <button class="full">Сохранить</button></form>`;
@@ -158,7 +193,7 @@ function render(){
   ${db.horses.length>1?'<button class="ghost full" data-drop="1">Удалить эту лошадь и все её записи</button>':''}`;
  }
  if(tab==='care'){
-  h=`<h2>Уход · ${esc(nameOf(cur()))}</h2>${form('care','Запланировать или отметить',['Расчистка / ковка','Прививка','Дегельминтизация','Зубы','Ветеринар'])}${list(of('care'),'Процедур пока нет.')}`;
+  h=`<h2>Уход · ${esc(nameOf(cur()))}</h2>${form('care','Запланировать или отметить',['Расчистка / ковка','Прививка','Дегельминтизация','Зубы','Ветеринар'])}${list(of('care'),'Процедур пока нет.')}${labs()}`;
  }
  if(tab==='money'){
   const m=today().slice(0,7);
@@ -174,6 +209,8 @@ function render(){
 }
 
 document.addEventListener('click',e=>{
+ if(e.target.matches('img.scan')){const o=document.createElement('div');o.id='zoom';o.innerHTML='<button type="button">✕ Закрыть</button>';const i=new Image();i.src=e.target.src;i.alt='Бланк анализа';o.append(i);document.body.append(o);return}
+ if(e.target.closest('#zoom button')){document.getElementById('zoom').remove();return}
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tab){tab=b.dataset.tab;render();scrollTo(0,0)}
  if(b.dataset.add){const h=blank();db.horses.push(h);db.cur=h.id;tab='horse';save();render();scrollTo(0,0)}
@@ -213,6 +250,20 @@ document.addEventListener('submit',e=>{
  e.preventDefault();
  const type=e.target.dataset.type,data=Object.fromEntries(new FormData(e.target));
  if(type==='horse'){Object.assign(cur(),data);save();render();document.getElementById('ok').textContent='Сохранено ✓';return}
+ if(type==='lab'){
+  const msg=document.getElementById('labmsg');
+  if(!data.text.trim()){msg.textContent='Впиши результаты.';return}
+  db.items.push({...data,type,horse:cur().id,id:uid()});
+  if(!save()){db.items.pop();msg.textContent='Не удалось сохранить: в браузере закончилось место.';return}
+  render();return;
+ }
+ if(type==='bulk'){
+  const {items,bad}=parseMenu(data.text,data.meal),msg=document.getElementById('bulkmsg');
+  if(bad.length||!items.length){msg.innerHTML='<b>Ничего не загружено.</b> Исправь строки (нужны название, количество и единица):<br>'+bad.map(esc).join('<br>');return}
+  if(data.replace)db.items=db.items.filter(x=>!(x.type==='feed'&&x.horse===cur().id));
+  items.forEach(x=>db.items.push({...x,type:'feed',date:today(),horse:cur().id,id:uid()}));
+  save();render();return;
+ }
  if(!data.title.trim())return;
  db.items.push({...data,type,horse:cur().id,id:uid()});
  if(!save()){const er=document.getElementById('err');if(er){db.items.pop();er.textContent='Не удалось сохранить: браузер не принял запись.';return}}
