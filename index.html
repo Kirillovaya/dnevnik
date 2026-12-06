@@ -7,25 +7,25 @@
 <title>Конный дневник</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#7a4a2a">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@700&family=Inter:wght@400;700&display=swap">
+<meta name="theme-color" content="#4f6b52">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>
-:root{color-scheme:light;--bg:#f5f0e8;--card:#fffdf9;--ink:#2e251d;--mut:#7d6f60;--acc:#7a4a2a;--on:#fff;--line:#e6dccd;--tile:#ebe2d3}
+:root{color-scheme:light;--bg:#eef0ea;--card:#fff;--ink:#1d2a21;--mut:#56645a;--acc:#4f6b52;--on:#fff;--line:#dde2d8;--tile:#e2e8dc}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
-main{max-width:480px;margin:0 auto;padding:20px 16px 170px}
-h1,h2{font-family:Lora,Georgia,serif;margin:0 0 8px}h2{font-size:19px;margin-top:22px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Manrope,system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:24px 16px 190px}
+h1,h2{font-weight:800;letter-spacing:-.5px;margin:0 0 8px}h1{font-size:30px}h2{font-size:20px;margin-top:24px}
 .mut{color:var(--mut);font-size:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.card{background:var(--card);border-radius:24px;padding:16px;margin-bottom:10px}
 .row{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .row>div{min-width:0;overflow-wrap:anywhere}
 label{display:block;font-size:13px;color:var(--mut);margin-top:10px}
-input,select,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px}
-button{font:inherit;border:0;border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--acc);color:var(--on)}
+input,select,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px}
+button{font:inherit;font-weight:600;border:0;border-radius:99px;padding:13px 18px;cursor:pointer;background:var(--acc);color:var(--on)}
 button.ghost{background:transparent;color:var(--mut);padding:8px}
 .full{width:100%;margin-top:12px}
-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line)}
-nav button{flex:1;background:transparent;color:var(--mut);border-radius:0;font-size:15px;line-height:1.3;min-height:64px;padding:8px 0}
+nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:456px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:6px;background:var(--card);border-radius:32px;box-shadow:0 6px 24px #1d2a2122}
+nav button{background:transparent;color:var(--mut);border-radius:24px;font-size:14px;line-height:1.3;min-height:60px;padding:6px 0}
 .bars{display:flex;gap:6px;align-items:flex-end;height:150px;margin-top:10px}
 .bars>div{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--mut);display:flex;flex-direction:column;justify-content:flex-end;height:100%}
 .bars i{display:block;background:var(--acc);border-radius:6px 6px 0 0}
@@ -33,17 +33,26 @@ nav button{flex:1;background:transparent;color:var(--mut);border-radius:0;font-s
 .pick select{flex:1;min-width:0;background:var(--card)}
 .pick button{flex:none}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tiles button{min-height:96px;border-radius:24px;font-size:17px;font-weight:700;background:var(--tile);color:var(--ink);border:1px solid var(--line)}
-.day summary{background:var(--tile);border-radius:12px;padding:13px 14px;margin-bottom:10px;font-weight:700;cursor:pointer}
+.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tiles button{min-height:64px;border-radius:99px;font-size:16px;font-weight:700;background:var(--ink);color:#fff}
+.day summary{background:var(--card);border-radius:20px;padding:13px 14px;margin-bottom:10px;font-weight:700;cursor:pointer}
 .black{display:inline-block;filter:grayscale(1) brightness(.28) contrast(1.3)}
 nav button .ic.black{display:block}
-nav button .ic{display:block;font-size:24px}
-#back{position:sticky;top:8px;z-index:2;margin-bottom:12px;min-height:48px;font-weight:700;box-shadow:0 2px 8px #0003}
+nav button .ic{display:block;font-size:22px}
+#back{position:sticky;top:8px;z-index:2;margin-bottom:12px;min-height:48px;font-weight:700;box-shadow:0 2px 10px #1d2a2133}
 img.scan{display:block;max-width:100%;border-radius:10px;margin-top:8px;cursor:zoom-in}
 #zoom{position:fixed;inset:0;z-index:9;overflow:auto;background:#000d;padding:12px}
 #zoom button{position:sticky;top:0;left:0;margin-bottom:8px}
 #zoom img{display:block;width:200%;max-width:1400px}
-nav button[aria-current=true]{background:var(--tile);color:var(--acc);font-weight:700}
+nav button[aria-current=true]{background:var(--acc);color:var(--on);font-weight:700}
+.bento{margin-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bt{display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:128px;padding:18px;border-radius:28px;background:var(--card)}
+.bt small{font-size:13px;color:var(--mut)}
+.bt b{display:block;font-size:34px;line-height:1.05;letter-spacing:-1px;overflow-wrap:anywhere}
+.bt.wide{grid-column:span 2}
+.bt.hero{background:var(--acc);color:#fff;min-height:150px}
+.bt.hero small{color:#fff;opacity:.92}
+.bt.hero b{font-size:28px;letter-spacing:-.5px}
 </style>
 </head>
 <body>
@@ -184,7 +193,13 @@ function render(){
  let h='';
  if(tab==='today'){
   const soon=of('care',true).filter(x=>x.date>=today()).reverse().map(x=>({...x,title:nameOf(db.horses.find(h=>h.id===x.horse))+': '+x.title}));
-  h=`<h2>Записать</h2><div class="tiles">${[['train','Тренировка'],['care','Уход'],['money','Расход'],['note','Заметка']].map(([k,t])=>`<button data-go="${k}">${t}</button>`).join('')}</div>
+  const nx=soon[0],dd=nx?Math.round((new Date(nx.date)-new Date(today()))/864e5):0,wk=of('train').filter(x=>x.date>=shift(today(),-6)&&x.date<=today()),KGS={'кг':1,'г':0.001};
+  const feedKg=of('feed').reduce((t,x)=>t+(KGS[x.unit]||0)*x.amount,0),mon=of('money').filter(x=>x.date.startsWith(today().slice(0,7))).reduce((t,x)=>t+Number(x.sum),0),nf=n=>Number(n).toLocaleString('ru',{maximumFractionDigits:2});
+  h=`<div class="bento"><div class="bt hero wide"><small>Ближайшее дело</small>${nx?`<div><b>${esc(nx.title)}</b><div>${dd===0?'сегодня':dd===1?'завтра':'через '+dd+' дн.'} · ${fmt(nx.date)}</div></div>`:'<div><b>Дел пока нет</b><div>Добавь процедуру в «Уходе»</div></div>'}</div>
+  <div class="bt"><small>Тренировки · 7 дней</small><div><b>${wk.length}</b><small>${wk.reduce((t,x)=>t+Number(x.min),0)} мин</small></div></div>
+  <div class="bt"><small>Рацион в сутки</small><div><b>${nf(feedKg)} кг</b><small>сухого корма</small></div></div>
+  <div class="bt wide"><small>Расходы за месяц · ${esc(nameOf(cur()))}</small><b>${nf(mon)} ₽</b></div></div>
+  <h2>Записать</h2><div class="tiles">${[['train','Тренировка'],['care','Уход'],['money','Расход'],['note','Заметка']].map(([k,t])=>`<button data-go="${k}">${t}</button>`).join('')}</div>
   <h2>Ближайшие дела · все лошади</h2>${list(soon,'Пока пусто. Добавь процедуру на вкладке «Уход».')}
   <h2>Дневник · ${esc(nameOf(cur()))}</h2>${form('note','Новая запись')}<h2>Заметки по датам</h2>${notes()}`;
  }

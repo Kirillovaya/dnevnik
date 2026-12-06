@@ -4,8 +4,8 @@
  "lang": "ru",
  "start_url": "./",
  "display": "standalone",
- "background_color": "#f5f0e8",
- "theme_color": "#7a4a2a",
+ "background_color": "#eef0ea",
+ "theme_color": "#4f6b52",
  "icons": [
   {
    "src": "icon-192.png",
